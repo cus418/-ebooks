@@ -1,4 +1,3 @@
-
 import React, { useState, useCallback } from 'react';
 import { Book, ContentBlock, Metadata, ContentType, ResearchResult } from './types';
 import Sidebar from './components/Sidebar';
@@ -29,6 +28,7 @@ const initialBook: Book = {
       id: 'c_img_1',
       type: ContentType.IMAGE,
       value: 'https://picsum.photos/seed/tariq_camp/800/1200',
+      linkedBlockId: 'c1',
     },
     {
       id: 'c2',
@@ -39,6 +39,7 @@ const initialBook: Book = {
       id: 'c_img_2',
       type: ContentType.IMAGE,
       value: 'https://picsum.photos/seed/tariq_doctors/800/1200',
+      linkedBlockId: 'c2',
     },
     {
       id: 'c3',
@@ -49,6 +50,7 @@ const initialBook: Book = {
       id: 'c_img_3',
       type: ContentType.IMAGE,
       value: 'https://picsum.photos/seed/tariq_clinic/800/1200',
+      linkedBlockId: 'c3',
     },
     {
       id: 'c4',
@@ -59,6 +61,7 @@ const initialBook: Book = {
       id: 'c_img_4',
       type: ContentType.IMAGE,
       value: 'https://picsum.photos/seed/tariq_welcome/800/1200',
+      linkedBlockId: 'c4',
     },
     {
       id: 'c5',
@@ -69,6 +72,7 @@ const initialBook: Book = {
       id: 'c_img_5',
       type: ContentType.IMAGE,
       value: 'https://picsum.photos/seed/tariq_reading/800/1200',
+      linkedBlockId: 'c5',
     },
     {
       id: 'c6',
@@ -84,6 +88,7 @@ const initialBook: Book = {
       id: 'c_img_6',
       type: ContentType.IMAGE,
       value: 'https://picsum.photos/seed/tariq_hug/800/1200',
+      linkedBlockId: 'c7',
     },
     {
       id: 'c8',
@@ -94,6 +99,7 @@ const initialBook: Book = {
       id: 'c_img_7',
       type: ContentType.IMAGE,
       value: 'https://picsum.photos/seed/tariq_van/800/1200',
+      linkedBlockId: 'c8',
     },
     {
       id: 'c9',
@@ -104,6 +110,7 @@ const initialBook: Book = {
       id: 'c_img_8',
       type: ContentType.IMAGE,
       value: 'https://picsum.photos/seed/tariq_rural/800/1200',
+      linkedBlockId: 'c9',
     },
     {
       id: 'c10',
@@ -119,6 +126,7 @@ const initialBook: Book = {
       id: 'c_img_9',
       type: ContentType.IMAGE,
       value: 'https://picsum.photos/seed/tariq_leader/800/1200',
+      linkedBlockId: 'c11',
     },
     {
       id: 'c12',
@@ -129,6 +137,7 @@ const initialBook: Book = {
       id: 'c_img_10',
       type: ContentType.IMAGE,
       value: 'https://picsum.photos/seed/tariq_old/800/1200',
+      linkedBlockId: 'c12',
     },
   ],
 };
@@ -181,6 +190,28 @@ const App: React.FC = () => {
     setActiveBlockId(null);
   }, []);
 
+  const handleSetLink = useCallback((sourceId: string, targetId: string) => {
+    setBook(prevBook => ({
+      ...prevBook,
+      content: prevBook.content.map(block =>
+        block.id === sourceId ? { ...block, linkedBlockId: targetId } : block
+      ),
+    }));
+  }, []);
+
+  const handleRemoveLink = useCallback((blockId: string) => {
+    setBook(prevBook => ({
+      ...prevBook,
+      content: prevBook.content.map(block => {
+        if (block.id === blockId) {
+          const { linkedBlockId, ...rest } = block;
+          return rest;
+        }
+        return block;
+      }),
+    }));
+  }, []);
+
   const handleAiTextGeneration = useCallback(async (prompt: string): Promise<string> => {
     const generatedText = await generateDescriptiveText(prompt);
     if (activeBlockId) {
@@ -193,9 +224,41 @@ const App: React.FC = () => {
     return await findResearchAndCite(topic);
   }, []);
 
+  const handleExport = useCallback(() => {
+    const { metadata, content } = book;
+    const fileName = `${metadata.title.replace(/[^a-z0-9]/gi, '_').toLowerCase()}.md`;
+
+    let markdownContent = '';
+    markdownContent += `# ${metadata.title}\n`;
+    markdownContent += `**By:** ${metadata.author}\n\n`;
+    markdownContent += `*${metadata.description}*\n\n`;
+    markdownContent += `---\n\n`;
+
+    content.forEach(block => {
+      if (block.type === ContentType.TEXT) {
+        const cleanedValue = block.value.replace(/\{p\s+\d+\}\s*/, '');
+        markdownContent += `${cleanedValue}\n\n`;
+      } else if (block.type === ContentType.IMAGE) {
+        markdownContent += `![Image](${block.value})\n\n`;
+      }
+    });
+
+    const blob = new Blob([markdownContent], { type: 'text/markdown;charset=utf-8;' });
+    const link = document.createElement("a");
+    if (link.download !== undefined) {
+      const url = URL.createObjectURL(blob);
+      link.setAttribute("href", url);
+      link.setAttribute("download", fileName);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  }, [book]);
+
   return (
     <div className="flex flex-col h-screen font-sans bg-gray-900 text-gray-100">
-      <Header title={book.metadata.title} />
+      <Header title={book.metadata.title} onExport={handleExport} />
       <div className="flex flex-1 overflow-hidden">
         <Sidebar book={book} />
         <main className="flex-1 overflow-y-auto p-4 md:p-8 bg-gray-800">
@@ -207,6 +270,8 @@ const App: React.FC = () => {
             onDeleteBlock={handleDeleteBlock}
             activeBlockId={activeBlockId}
             setActiveBlockId={setActiveBlockId}
+            onSetLink={handleSetLink}
+            onRemoveLink={handleRemoveLink}
           />
         </main>
         <InspectorPanel

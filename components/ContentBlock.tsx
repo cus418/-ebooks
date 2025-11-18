@@ -1,7 +1,6 @@
-
 import React from 'react';
 import { ContentBlock, ContentType } from '../types';
-import { TrashIcon } from './icons';
+import { TrashIcon, LinkIcon, UnlinkIcon } from './icons';
 
 interface EditableBlockProps {
   block: ContentBlock;
@@ -9,9 +8,12 @@ interface EditableBlockProps {
   onDelete: (id: string) => void;
   isActive: boolean;
   onClick: () => void;
+  onToggleLink: (id: string, isLinked: boolean, type: ContentType) => void;
+  isLinking: boolean;
+  isLinkable: boolean;
 }
 
-const EditableBlock: React.FC<EditableBlockProps> = ({ block, onContentChange, onDelete, isActive, onClick }) => {
+const EditableBlock: React.FC<EditableBlockProps> = ({ block, onContentChange, onDelete, isActive, onClick, onToggleLink, isLinking, isLinkable }) => {
   const handleTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     onContentChange(block.id, e.target.value);
   };
@@ -56,16 +58,36 @@ const EditableBlock: React.FC<EditableBlockProps> = ({ block, onContentChange, o
     }
   };
 
+  const linkButton = block.type === ContentType.IMAGE && (
+    <button
+        onClick={(e) => { e.stopPropagation(); onToggleLink(block.id, !!block.linkedBlockId, block.type); }}
+        className="p-2 bg-gray-800/80 rounded-full text-gray-400 hover:text-indigo-400 hover:bg-gray-700 transition-colors"
+        aria-label={block.linkedBlockId ? "Unlink block" : "Link block"}
+    >
+        {block.linkedBlockId ? <UnlinkIcon className="w-5 h-5" /> : <LinkIcon className="w-5 h-5" />}
+    </button>
+  );
+
+  const containerClasses = [
+    'relative', 'p-2', 'rounded-lg', 'transition-all', 'duration-200', 'cursor-pointer',
+    isActive ? 'bg-indigo-900/30 ring-2 ring-indigo-500' : 'bg-transparent',
+    isLinking ? 'ring-2 ring-indigo-500 ring-offset-2 ring-offset-gray-800 animate-pulse' : '',
+    isLinkable ? 'outline-dashed outline-2 outline-indigo-400' : ''
+  ].join(' ');
+
   return (
-    <div id={block.id} onClick={onClick} className={`relative p-2 rounded-lg transition-all duration-200 ${isActive ? 'bg-indigo-900/30 ring-2 ring-indigo-500' : 'bg-transparent'}`}>
+    <div id={block.id} onClick={onClick} className={containerClasses}>
        {renderContent()}
-       <button
-        onClick={() => onDelete(block.id)}
-        className="absolute top-0 right-0 m-4 p-2 bg-gray-800/80 rounded-full text-gray-400 hover:text-red-400 hover:bg-gray-700 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-all"
-        aria-label="Delete block"
-       >
-        <TrashIcon className="w-5 h-5" />
-       </button>
+       <div className="absolute top-0 right-0 m-4 flex flex-col space-y-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-all z-10">
+         <button
+          onClick={(e) => { e.stopPropagation(); onDelete(block.id); }}
+          className="p-2 bg-gray-800/80 rounded-full text-gray-400 hover:text-red-400 hover:bg-gray-700"
+          aria-label="Delete block"
+         >
+          <TrashIcon className="w-5 h-5" />
+         </button>
+         {linkButton}
+       </div>
     </div>
   );
 };
